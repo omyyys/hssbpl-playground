@@ -67,13 +67,17 @@ test('default, shortcuts, examples, isolated input and local assets', async ({ p
   }
   for (const [label, expected] of [
     ['Recursion', '3628800\n'], ['Loops', '3\n2\n1\n0\n6\n0\n'], ['Heap memory', '0\n91\n1\n'],
-    ['Echo input', 'secret input é'],
   ]) {
     await page.selectOption('#examples', { label })
     await page.fill('#stdin', 'secret input é')
     await page.click('#run')
     expect((await result(page)).stdout).toBe(expected)
   }
+  const echo = stdio + `declare buffer char 1024
+STDIN buffer 1024 fread let count
+STDOUT buffer count sys_write drop`
+  await page.fill('#stdin', 'secret input é')
+  expect((await execute(page, echo)).stdout).toBe('secret input é')
   await page.fill('#stdin', 'Z')
   expect((await execute(page, stdio + 'getchar putchar')).stdout).toBe('Z')
   await page.fill('#stdin', '')

@@ -60,6 +60,6 @@ The workflow verifies pushes and pull requests. Only a successful push to the de
 
 The upstream README still describes 23 cases and a removed `test.py` script. The pin uses pytest and provides 60 output fixtures plus 15 diagnostics. Its hello-world example is under `tests/native/`.
 
-For input without a trailing newline, use the byte count from `fread` as in **Echo input**. The pinned `gets` helper unconditionally replaces the last byte and can write before the buffer at EOF. The portable fix only changes `drain_stdin_line`.
+For input without a trailing newline, use the byte count from `fread`. The pinned `gets` helper unconditionally replaces the last byte and can write before the buffer at EOF. The portable fix only changes `drain_stdin_line`.
 
 Two upstream differences are worth keeping in mind. Declaration counts use Haskell `div` (round toward negative infinity), while runtime integer division truncates toward zero. The typechecker also allows a `let` to replace a same-scope `var` binding that the native generator rejects in `genLetBinding`. The playground uses the interpreter unchanged in both cases.
