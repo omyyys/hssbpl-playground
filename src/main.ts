@@ -17,12 +17,6 @@ const examples = {
   Recursion: recursion,
   Loops: loops,
   'Heap memory': heap,
-  'Echo input': `include "stdio.sbpl"
-
-; Type a message in Input before running.
-declare buffer char 1024
-STDIN buffer 1024 fread let count
-STDOUT buffer count sys_write drop`,
 }
 
 const select = document.querySelector('select')!
