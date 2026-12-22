@@ -2,6 +2,7 @@ import { createEditor } from './editor'
 import { createRunner } from './runner'
 import recursion from '../hssbpl/tests/shared/recursion.sbpl?raw'
 import loops from '../hssbpl/tests/shared/loop_state.sbpl?raw'
+import structs from './examples/structs.sbpl?raw'
 import heap from './examples/heap.sbpl?raw'
 
 const square = `include "stdio.sbpl"
@@ -16,6 +17,7 @@ const examples = {
   Square: square,
   Recursion: recursion,
   Loops: loops,
+  Structs: structs,
   'Heap memory': heap,
 }
 

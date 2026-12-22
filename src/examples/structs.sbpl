@@ -1,0 +1,21 @@
+include "stdio.sbpl"
+
+struct Rectangle in
+    width int64
+    height int64
+end
+
+func area ptr@Rectangle : int64 in
+    let rect
+    rect Rectangle.width ??
+    rect Rectangle.height ??
+    *
+end
+
+var box Rectangle
+; Each field gives an address. Store with !! and read with ??.
+box Rectangle.width 6 !!
+box Rectangle.height 7 !!
+
+"Area = " prints box area print
+"Bytes = " prints sizeof@Rectangle print

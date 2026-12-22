@@ -12,8 +12,8 @@ const sbpl = StreamLanguage.define({
     // Lexer.hs permits punctuation inside words, including prelude names like int64??.
     if (stream.match(/^[\p{L}_][\p{L}\p{N}_&?!$()@.+*/-]*/u)) {
       const word = stream.current()
-      if (/^(include|define|func|return|in|end|let|var|if|then|elif|else|while|do|declare)$/.test(word)) return 'keyword'
-      if (/^(ptr@)*(int64|float64|char|any)$/.test(word)) return 'typeName'
+      if (/^(include|define|func|struct|return|in|end|let|var|if|then|elif|else|while|do|declare)$/.test(word)) return 'keyword'
+      if (/^(int64|float64|char|any)$|^(ptr@|sizeof@)/.test(word)) return 'typeName'
       if (/^(dup|drop|swap|over|reach|print|argc|argv|envp|__syscall[0-6]__)$/.test(word)) return 'name.standard'
       return 'variableName'
     }
