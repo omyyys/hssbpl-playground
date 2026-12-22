@@ -1,0 +1,76 @@
+:root {
+  color-scheme: dark;
+  --bg: #181818;
+  --line: #383838;
+  --muted: #aaa;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font: 14px system-ui, sans-serif;
+  color: #e4e4e4;
+  background: var(--bg);
+}
+* { box-sizing: border-box }
+body { margin: 0; height: 100dvh; min-height: 440px; display: flex; flex-direction: column }
+header, .bar { display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--line) }
+header { min-height: 50px; gap: 8px }
+h1 { margin: 0 14px 0 0; font-size: 15px; font-weight: 600 }
+button, select, a { cursor: pointer; color: inherit; font: inherit }
+button, select { background: #242424; border: 1px solid #494949; border-radius: 3px; padding: 0 12px; height: 30px }
+button:hover:enabled, select:hover:enabled { border-color: #aaa }
+button:disabled, select:disabled { opacity: .45; cursor: default }
+#run { background: #ddd; color: #181818; border-color: transparent }
+#run:enabled:hover { background: white }
+#info, .bar button, a { border: 0; padding: 0; background: none; color: #bbb; text-decoration: none }
+#info { margin-left: auto; margin-right: 10px }
+#info:hover, .bar button:hover:enabled, a:hover { text-decoration: underline; color: white }
+
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 56fr 44fr;
+  grid-template-rows: 1fr clamp(145px, 25vh, 280px);
+  gap: 1px;
+  background: var(--line);
+}
+section { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg) }
+.source { grid-row: span 2 }
+.bar { min-height: 35px; font-size: 13px; color: var(--muted) }
+h2 { margin: 0 auto 0 0; font: inherit; color: #ddd }
+.source h2, #position { font-family: var(--mono) }
+[data-state=Error] #status, [data-state=Error] #detail, #stderr { color: #ff969d }
+
+#editor, #console, textarea { flex: 1; min-height: 0 }
+#editor .cm-editor { height: 100%; font-size: 15px }
+#editor .cm-scroller { font-family: var(--mono); line-height: 1.6; overflow: auto }
+#editor .cm-content { padding-top: 12px; caret-color: white }
+#editor .cm-line { padding-left: 12px }
+#editor .cm-gutters { color: #888; background: transparent; border: none }
+#editor .cm-lineNumbers .cm-gutterElement { padding: 0 8px 0 16px }
+#editor .cm-activeLine, #editor .cm-activeLineGutter { background: #222 }
+#editor .cm-activeLineGutter { color: #ddd }
+#console, textarea { overflow: auto; padding: 12px 16px }
+pre, textarea { margin: 0; font: 15px/1.6 var(--mono) }
+pre { white-space: pre-wrap; overflow-wrap: anywhere }
+#detail { color: var(--muted); font: 13px/1.6 var(--mono); overflow-wrap: anywhere }
+pre:not(:empty) ~ #detail { margin-top: 12px }
+textarea { width: 100%; resize: none; border: none; background: transparent; color: inherit }
+:focus-visible, #editor .cm-focused { outline: 1px solid #aaa; outline-offset: -1px }
+dialog { background: var(--bg); border: 1px solid #666; max-width: min(430px, 92vw); padding: 20px; line-height: 1.55 }
+dialog::backdrop { background: #0009 }
+dialog h2 { font-weight: 600 }
+
+@media (max-width: 720px) {
+  body { height: auto }
+  header { display: grid; grid-template-columns: 1fr auto auto; padding: 8px 12px; font-size: 13px }
+  h1 { margin: 0; font-size: 14px }
+  #info, a { grid-row: 1; margin: 0 }
+  #info { grid-column: 2 }
+  a { grid-column: 3 }
+  .bar { padding: 0 12px; gap: 10px; font-size: 12px }
+  #position { display: none }
+  main { grid-template-columns: 1fr; grid-template-rows: max(260px, 44dvh) max(160px, 28dvh) max(125px, calc(28dvh - 87px)) }
+  .source { grid-row: auto }
+  #editor .cm-editor, textarea, pre { font-size: 14px }
+  #editor .cm-lineNumbers .cm-gutterElement { padding: 0 5px 0 10px }
+  #editor .cm-line { padding-left: 8px }
+}

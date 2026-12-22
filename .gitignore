@@ -1,0 +1,7 @@
+*.md
+!README.md
+!PLAYGROUND.md
+.build/
+node_modules/
+dist/
+test-results/

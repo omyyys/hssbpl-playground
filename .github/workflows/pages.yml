@@ -1,0 +1,53 @@
+name: Verify and deploy playground
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps --only-shell chromium
+      # npm test builds dist and tests that exact bundle using Vite preview.
+      - run: npm test
+      - name: Check Pages files
+        run: |
+          test -s dist/index.html
+          test -s dist/assets/worker-*.js
+          cmp public/sbpl.wasm dist/sbpl.wasm
+          test "$(find dist/std -name '*.sbpl' | wc -l)" -eq 8
+          diff -r public/std dist/std
+      - uses: actions/upload-pages-artifact@v4
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

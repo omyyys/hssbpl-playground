@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SBPL Playground</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <header>
+    <h1>SBPL Playground</h1>
+    <select id="examples" aria-label="Examples"><option value="" disabled hidden>Custom</option></select>
+    <button id="run" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl+Enter or Cmd+Enter">Run</button>
+    <button id="stop" disabled>Stop</button>
+    <button id="info">Runtime limits</button>
+    <a href="https://github.com/omyyys/hssbpl" target="_blank" rel="noopener">GitHub</a>
+  </header>
+  <main>
+    <section class="source">
+      <div class="bar">
+        <h2>main.sbpl</h2>
+        <span id="saved" role="status"></span>
+        <span id="position">Ln 1, Col 1</span>
+        <button id="copy" aria-label="Copy source">Copy</button>
+      </div>
+      <div id="editor"></div>
+    </section>
+    <section class="output">
+      <div class="bar">
+        <h2>Output</h2>
+        <span id="status" role="status">Ready</span>
+        <button id="clear" aria-label="Clear output">Clear</button>
+      </div>
+      <div id="console" tabindex="0">
+        <pre id="stdout"></pre><pre id="stderr"></pre>
+        <div id="detail" role="status"></div>
+      </div>
+    </section>
+    <section class="input">
+      <div class="bar"><h2><label for="stdin">Input (stdin)</label></h2></div>
+      <textarea id="stdin" spellcheck="false"></textarea>
+    </section>
+  </main>
+  <dialog aria-label="Runtime limits">
+    <h2>Runtime limits</h2>
+    <p>Each run starts fresh with your code, stdin and eight standard library modules. Only the source draft is saved locally.</p>
+    <p>Source and stdin can each use 256 KiB. Output is limited to 1 MiB across stdout and stderr.</p>
+    <p>Startup allows 30 seconds. Execution allows 5 seconds, 10 million steps and 1,024 nested calls.</p>
+    <p>WebAssembly supports stdin, stdout, stderr, heap allocation, time and exit. File opening, sleep and process syscalls return <code>-ENOSYS</code> (−38).</p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

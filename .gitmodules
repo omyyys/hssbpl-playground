@@ -1,0 +1,3 @@
+[submodule "hssbpl"]
+	path = hssbpl
+	url = https://github.com/omyyys/hssbpl.git

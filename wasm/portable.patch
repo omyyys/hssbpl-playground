@@ -1,0 +1,149 @@
+diff --git a/src/GuestMemory.hs b/src/GuestMemory.hs
+index 65716f2..b1b76f1 100644
+--- a/src/GuestMemory.hs
++++ b/src/GuestMemory.hs
+@@ -7,18 +7,19 @@ import Data.Bits
+ import qualified Data.ByteString as B
+ import Data.Int (Int64)
+ import qualified Data.IntMap.Strict as M
++import qualified Data.Map.Strict as Blocks
+ import Data.List (foldl')
+ 
+ -- Blocks are sparse, indexed by aligned eight-byte words.
+ data Block = Block !Int64 !(M.IntMap Int64)
+-data Memory = Memory !Int64 !(M.IntMap Block)
++data Memory = Memory !Int64 !(Blocks.Map Int64 Block)
+ 
+ heapBase, heapLimit :: Int64
+ heapBase = 0x40000000
+ heapLimit = 256 * 1024 * 1024
+ 
+ empty :: Memory
+-empty = Memory 0x100000000 (M.singleton (fromIntegral heapBase) (Block 0 M.empty))
++empty = Memory 0x100000000 (Blocks.singleton heapBase (Block 0 M.empty))
+ 
+ allocate :: Int64 -> Memory -> (Int64, Memory)
+ allocate size = allocateWith size M.empty
+@@ -26,15 +27,15 @@ allocate size = allocateWith size M.empty
+ allocateWith :: Int64 -> M.IntMap Int64 -> Memory -> (Int64, Memory)
+ allocateWith size cells (Memory next blocks) =
+     (next, Memory (next + ((size + 15) .&. complement 7))
+-                  (M.insert (fromIntegral next) (Block size cells) blocks))
++                  (Blocks.insert next (Block size cells) blocks))
+ 
+ release :: Int64 -> Memory -> Memory
+-release addr (Memory next blocks) = Memory next (M.delete (fromIntegral addr) blocks)
++release addr (Memory next blocks) = Memory next (Blocks.delete addr blocks)
+ 
+-region :: Memory -> Int64 -> Int64 -> Maybe (Int, Int, M.IntMap Int64)
++region :: Memory -> Int64 -> Int64 -> Maybe (Int64, Int, M.IntMap Int64)
+ region (Memory _ blocks) addr count = do
+-    (base, Block size cells) <- M.lookupLE (fromIntegral addr) blocks
+-    let offset = addr - fromIntegral base
++    (base, Block size cells) <- Blocks.lookupLE addr blocks
++    let offset = addr - base
+     if count >= 0 && offset <= size - count
+         then Just (base, fromIntegral offset, cells)
+         else Nothing
+@@ -65,7 +66,7 @@ load mem addr width = do
+ update :: Memory -> Int64 -> Int64 -> (Int -> M.IntMap Int64 -> M.IntMap Int64) -> Maybe Memory
+ update mem@(Memory next blocks) addr count f = do
+     (base, offset, cells) <- region mem addr count
+-    return $ Memory next (M.adjust (\(Block n _) -> Block n (f offset cells)) base blocks)
++    return $ Memory next (Blocks.adjust (\(Block n _) -> Block n (f offset cells)) base blocks)
+ 
+ store :: Memory -> Int64 -> Int -> Int64 -> Maybe Memory
+ store mem addr width value = update mem addr (fromIntegral width) $ \offset cells ->
+@@ -119,13 +120,13 @@ putStrings strs mem =
+ 
+ changeBreak :: Int64 -> Memory -> (Int64, Memory)
+ changeBreak requested mem@(Memory next blocks) =
+-    let key = fromIntegral heapBase
+-        Block size cells = M.findWithDefault (Block 0 M.empty) key blocks
++    let key = heapBase
++        Block size cells = Blocks.findWithDefault (Block 0 M.empty) key blocks
+         n = requested - heapBase
+         trimmed | n >= size = cells
+                 | otherwise = M.mapMaybeWithKey (trim n) cells
+     in if requested < heapBase || n > heapLimit then (heapBase+size, mem)
+-       else (requested, Memory next (M.insert key (Block n trimmed) blocks))
++       else (requested, Memory next (Blocks.insert key (Block n trimmed) blocks))
+   where
+     trim n k v
+         | remaining <= 0 = Nothing
+diff --git a/std/stdio.sbpl b/std/stdio.sbpl
+index 1565945..209907c 100644
+--- a/std/stdio.sbpl
++++ b/std/stdio.sbpl
+@@ -87,7 +87,7 @@ func drain_stdin_line : in
+     drain '\0' !!
+ 
+     while drain ?? '\n' != do
+-        STDIN drain 1 fread drop
++        if STDIN drain 1 fread 0 <= then return end
+     end
+ end
+ 
+--- a/src/Lexer.hs
++++ b/src/Lexer.hs
+@@ -3,6 +3,7 @@
+     , TokenType(..)
+     , Position(..)
+     , lexer
++    , lexerWithPaths
+     , showToken
+     , showTokens
+     ) where
+@@ -71,6 +72,7 @@
+     , lsTokens   :: [Token]
+     , lsIncluded :: Set.Set FilePath
+     , lsPosStack :: [Position] -- positions to restore after includes
++    , lsPaths    :: [FilePath]
+     , lsDefines  :: [(String, String)]
+     } deriving (Show)
+ 
+@@ -113,13 +115,19 @@
+     , lsTokens   = []
+     , lsIncluded = Set.singleton filename
+     , lsPosStack = []
++    , lsPaths    = []
+     , lsDefines  = []
+     }
+ 
+ lexer :: String -> String -> IO (Either String [Token])
+ lexer filename input = do
++    executable <- getExecutablePath
++    lexerWithPaths [takeDirectory executable </> "std"] filename input
++
++lexerWithPaths :: [FilePath] -> String -> String -> IO (Either String [Token])
++lexerWithPaths paths filename input = do
+     canonical <- canonicalizePath filename
+-    let initial = (initialState filename input) { lsIncluded = Set.singleton canonical }
++    let initial = (initialState filename input) { lsIncluded = Set.singleton canonical, lsPaths = paths }
+     result <- runLexer lexAll initial
+     return $ case result of
+         Left err -> Left err
+@@ -230,11 +238,10 @@
+                 tok <- classifyWordAt startPos word
+                 addToken tok
+ 
+-resolveInclude :: FilePath -> FilePath -> IO (Maybe FilePath)
+-resolveInclude baseDir includePath = do
++resolveInclude :: [FilePath] -> FilePath -> FilePath -> IO (Maybe FilePath)
++resolveInclude paths baseDir includePath = do
+     let primary = if null baseDir then includePath else baseDir </> includePath
+-    executable <- getExecutablePath
+-    let candidates = [primary, takeDirectory executable </> "std" </> includePath]
++    let candidates = primary : map (</> includePath) paths
+     existing <- filterM doesFileExist candidates
+     return $ case existing of
+         (p:_) -> Just p
+@@ -252,7 +259,7 @@
+             advance 1
+             skipToEOL
+ 
+-            mPath <- liftIO $ resolveInclude baseDir includePath
++            mPath <- liftIO $ resolveInclude (lsPaths state) baseDir includePath
+             fullPath <- case mPath of
+                 Nothing -> lexerError $ "include file not found: " ++ includePath
+                 Just p  -> liftIO $ canonicalizePath p
