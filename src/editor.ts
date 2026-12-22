@@ -1,5 +1,5 @@
-import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
-import { HighlightStyle, StreamLanguage, syntaxHighlighting } from '@codemirror/language'
+import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from '@codemirror/commands'
+import { HighlightStyle, StreamLanguage, indentUnit, syntaxHighlighting } from '@codemirror/language'
 import { EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 
@@ -40,7 +40,22 @@ export function createEditor(parent: HTMLElement, doc: string, onEdit: (text: st
     parent, doc,
     extensions: [
       lineNumbers(), highlightActiveLine(), highlightActiveLineGutter(),
-      history(), keymap.of([...defaultKeymap, ...historyKeymap]),
+      history(), indentUnit.of('    '),
+      keymap.of([
+        {
+          key: 'Tab',
+          run(view) {
+            const { state } = view
+            if (!state.selection.main.empty) return indentMore(view)
+            view.dispatch(state.replaceSelection(state.facet(indentUnit)), {
+              scrollIntoView: true, userEvent: 'input.indent',
+            })
+            return true
+          },
+          shift: indentLess,
+        },
+        ...defaultKeymap, ...historyKeymap,
+      ]),
       sbpl, syntaxHighlighting(colors),
       EditorView.theme({}, { dark: true }),
       EditorView.contentAttributes.of({ 'aria-label': 'SBPL source' }),

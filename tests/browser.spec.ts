@@ -38,6 +38,26 @@ async function execute(page: Page, source: string, code = 0) {
   return result(page, code)
 }
 
+test('Tab inserts four spaces at the cursor and indents selected lines', async ({ page }) => {
+  const editor = page.locator('.cm-content')
+  await edit(page, '1print')
+  await editor.press('Home')
+  await editor.press('ArrowRight')
+  await editor.press('Tab')
+  await expect(editor).toBeFocused()
+  expect(await editor.textContent()).toBe('1    print')
+  await expect(page.locator('#position')).toHaveText('Ln 1, Col 6')
+  await editor.press('Control+z')
+  expect(await editor.textContent()).toBe('1print')
+
+  await edit(page, '1 print\n2 print')
+  await editor.press('Control+a')
+  await editor.press('Tab')
+  expect(await editor.locator('.cm-line').allTextContents()).toEqual(['    1 print', '    2 print'])
+  await editor.press('Shift+Tab')
+  expect(await editor.locator('.cm-line').allTextContents()).toEqual(['1 print', '2 print'])
+})
+
 test('example name tracks selection, saved drafts and edits', async ({ page }) => {
   const active = page.locator('#examples option:checked')
   await expect(active).toHaveText('Square')
