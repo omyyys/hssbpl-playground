@@ -1,0 +1,25 @@
+{
+  "name": "hssbpl-playground",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@codemirror/commands": "^6",
+    "@codemirror/language": "^6",
+    "@codemirror/view": "^6",
+    "@lezer/highlight": "^1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56",
+    "@types/node": "^24",
+    "typescript": "^5.9",
+    "vite": "^8"
+  }
+}
