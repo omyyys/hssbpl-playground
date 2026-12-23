@@ -24,7 +24,7 @@ jobs:
       - name: Install native build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ghc nasm make binutils jq unzip zstd
+          sudo apt-get install -y ghc nasm make binutils wabt jq unzip zstd
       - name: Cache WASI compiler and SDK
         uses: actions/cache@v4
         id: wasi
