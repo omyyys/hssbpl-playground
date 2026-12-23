@@ -21,7 +21,9 @@ const examples = {
   'Heap memory': heap,
 }
 
-const select = document.querySelector('select')!
+const select = document.querySelector<HTMLSelectElement>('#examples')!
+const interpreterButtons = [...document.querySelectorAll<HTMLButtonElement>('.runtime-choice')]
+let interpreter = 'sbplsbpl'
 const stdin = document.querySelector('textarea')!
 const run = document.querySelector<HTMLButtonElement>('#run')!
 const stop = document.querySelector<HTMLButtonElement>('#stop')!
@@ -77,6 +79,7 @@ function reset() {
 const runner = createRunner((state, message) => {
   const busy = state === 'Loading' || state === 'Running'
   run.disabled = select.disabled = clear.disabled = busy
+  interpreterButtons.forEach(button => { button.disabled = busy })
   stop.disabled = !busy
   status.textContent = document.body.dataset.state = state
   const silent = state === 'Completed' && !stdout.textContent && !stderr.textContent
@@ -86,10 +89,20 @@ const runner = createRunner((state, message) => {
   if (err) stderr.append(err)
 })
 
+interpreterButtons.forEach(button => {
+  button.onclick = () => {
+    interpreter = button.dataset.interpreter!
+    interpreterButtons.forEach(choice => {
+      choice.setAttribute('aria-pressed', String(choice === button))
+    })
+    reset()
+  }
+})
+
 function start() {
   if (run.disabled) return
   reset()
-  runner.run(editor.state.doc.toString(), stdin.value)
+  runner.run(interpreter, editor.state.doc.toString(), stdin.value)
 }
 
 clear.onclick = reset

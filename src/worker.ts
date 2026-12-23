@@ -1,24 +1,24 @@
 import { ConsoleStdout, Directory, File, OpenFile, PreopenDirectory, WASI } from '@bjorn3/browser_wasi_shim'
 import type { Reply, Run } from './protocol'
 
-declare const __STDLIB__: string[]
+declare const __STDLIB__: Record<string, string[]>
 const send = (reply: Reply) => self.postMessage(reply)
 const encoder = new TextEncoder()
 
-async function load(base: string) {
+async function load(base: string, interpreter: string) {
   async function fetchBytes(path: string) {
-    const response = await fetch(new URL(path, base))
+    const response = await fetch(new URL(interpreter + '/' + path, base))
     if (!response.ok) throw new Error(`${path} (HTTP ${response.status})`)
     return response.arrayBuffer()
   }
   const [module, library] = await Promise.all([
     fetchBytes('sbpl.wasm').then(bytes => WebAssembly.compile(bytes)),
-    Promise.all(__STDLIB__.map(async name => ({ name, bytes: await fetchBytes('std/' + name) }))),
+    Promise.all(__STDLIB__[interpreter].map(async name => ({ name, bytes: await fetchBytes('std/' + name) }))),
   ])
   return { module, library }
 }
 
-let cache: Awaited<ReturnType<typeof load>> | undefined
+const cache = new Map<string, Awaited<ReturnType<typeof load>>>()
 
 // WASI writes are synchronous. Batch small writes while still streaming long runs.
 function output(id: number) {
@@ -55,12 +55,14 @@ function output(id: number) {
 }
 
 self.onmessage = async ({ data }: MessageEvent<Run>) => {
-  const { id, base, source, stdin } = data
+  const { id, base, interpreter, source, stdin } = data
   const io = output(id)
   let phase = 'Loading runtime failed'
   let result: Reply
   try {
-    const { module, library } = cache ??= await load(base)
+    const runtime = cache.get(interpreter) ?? await load(base, interpreter)
+    cache.set(interpreter, runtime)
+    const { module, library } = runtime
     const std = new Directory(library.map(({ name, bytes }) => [name, new File(bytes.slice(0))]))
     const root = new PreopenDirectory('.', new Map<string, File | Directory>([
       ['main.sbpl', new File(encoder.encode(source))],

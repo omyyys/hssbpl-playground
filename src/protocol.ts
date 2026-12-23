@@ -3,6 +3,7 @@ export interface Run {
   source: string
   stdin: string
   base: string
+  interpreter: string
 }
 
 export type Reply = { id: number } & (

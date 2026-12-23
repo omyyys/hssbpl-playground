@@ -40,7 +40,7 @@ export function createRunner(
     }
   }
 
-  function run(source: string, stdin: string) {
+  function run(interpreter: string, source: string, stdin: string) {
     if (active) return
     for (const [name, value] of Object.entries({ Source: source, Stdin: stdin })) {
       if (new TextEncoder().encode(value).length > 256 * 1024) {
@@ -61,7 +61,7 @@ export function createRunner(
       worker.onerror = failed
       worker.onmessageerror = failed
       const base = new URL(import.meta.env.BASE_URL, document.baseURI).href
-      worker.postMessage({ id: active, base, source, stdin } satisfies Run)
+      worker.postMessage({ id: active, base, interpreter, source, stdin } satisfies Run)
     } catch (error) {
       finish('Error', 'Worker failed — ' + String(error))
     }

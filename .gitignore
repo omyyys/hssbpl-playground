@@ -2,6 +2,7 @@
 !README.md
 !PLAYGROUND.md
 .build/
+/public/
 node_modules/
 dist/
 test-results/

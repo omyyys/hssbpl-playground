@@ -7,7 +7,9 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    env:
+      GHC_WASM_META: f82e579926cf0933eeaa094787b6a7a6cfc3c369
     steps:
       - uses: actions/checkout@v6
         with:
@@ -19,6 +21,31 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - name: Install native build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghc nasm make binutils jq unzip zstd
+      - name: Cache WASI compiler and SDK
+        uses: actions/cache@v4
+        id: wasi
+        with:
+          path: |
+            ~/.ghc-wasm/wasm32-wasi-ghc
+            ~/.ghc-wasm/wasi-sdk
+          key: ghc-wasm-ubuntu-24.04-${{ env.GHC_WASM_META }}
+      - name: Check out WASI toolchain installer
+        if: steps.wasi.outputs.cache-hit != 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: haskell-wasm/ghc-wasm-meta
+          ref: ${{ env.GHC_WASM_META }}
+          path: .build/ghc-wasm-meta
+          persist-credentials: false
+      - name: Install WASI toolchain
+        if: steps.wasi.outputs.cache-hit != 'true'
+        run: bash .build/ghc-wasm-meta/setup.sh
+      - name: Build both interpreters and copy their standard libraries
+        run: PATH="$HOME/.ghc-wasm/wasm32-wasi-ghc/bin:/usr/bin:$PATH" ./build-wasm.sh
       - run: npx playwright install --with-deps --only-shell chromium
       # npm test builds dist and tests that exact bundle using Vite preview.
       - run: npm test
@@ -26,9 +53,11 @@ jobs:
         run: |
           test -s dist/index.html
           test -s dist/assets/worker-*.js
-          cmp public/sbpl.wasm dist/sbpl.wasm
-          test "$(find dist/std -name '*.sbpl' | wc -l)" -eq 8
-          diff -r public/std dist/std
+          for runtime in hssbpl sbplsbpl; do
+            test -s "dist/$runtime/sbpl.wasm"
+            test -s "dist/$runtime/std/stdio.sbpl"
+            diff -r "public/$runtime" "dist/$runtime"
+          done
       - uses: actions/upload-pages-artifact@v4
         if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
         with:

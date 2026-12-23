@@ -5,12 +5,11 @@ from subprocess import CompletedProcess, run
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULE = ROOT / "public/sbpl.wasm"
 
 
 def execute(root: Path, name: str, *args: str, data: bytes = b"") -> CompletedProcess[bytes]:
     return run(
-        ["wasmtime", "run", "--dir=.", str(MODULE), name, *args],
+        ["wasmtime", "run", "--dir=.", str(root / "sbpl.wasm"), name, *args],
         cwd=root, input=data, capture_output=True, timeout=30
     )
 
@@ -28,10 +27,10 @@ def check(root: Path, source: Path) -> None:
         assert result.stdout == source.with_suffix(".txt").read_bytes(), result
 
 
-def main() -> None:
+def main(runtime: str) -> None:
     with TemporaryDirectory() as tmp:
         root = Path(tmp)
-        copytree(ROOT / "public/std", root / "std")
+        copytree(ROOT / "public" / runtime, root, dirs_exist_ok=True)
         count = 0
         for group in ("shared", "native", "interpreter", "errors/runtime", "errors/typecheck"):
             sources = sorted((ROOT / "hssbpl/tests" / group).glob("*.sbpl"))
@@ -45,8 +44,9 @@ def main() -> None:
         )
         result = execute(root, "io.sbpl", "two words", data=b"Z")
         assert (result.returncode, result.stdout, result.stderr) == (7, b"2\nZ", b"err"), result
-        print(f"Passed {count} repository fixtures and the WASI I/O test.")
+        print(f"{runtime} passed {count} repository fixtures and the WASI I/O test.")
 
 
 if __name__ == "__main__":
-    main()
+    for runtime in ("sbplsbpl", "hssbpl"):
+        main(runtime)

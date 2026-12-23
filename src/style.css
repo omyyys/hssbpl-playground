@@ -11,12 +11,37 @@
 * { box-sizing: border-box }
 body { margin: 0; height: 100dvh; min-height: 440px; display: flex; flex-direction: column }
 header, .bar { display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--line) }
-header { min-height: 50px; gap: 8px }
+header { min-height: 50px; gap: 12px }
 h1 { margin: 0 14px 0 0; font-size: 15px; font-weight: 600 }
 button, select, a { cursor: pointer; color: inherit; font: inherit }
 button, select { background: #242424; border: 1px solid #494949; border-radius: 3px; padding: 0 12px; height: 30px }
 button:hover:enabled, select:hover:enabled { border-color: #aaa }
 button:disabled, select:disabled { opacity: .45; cursor: default }
+.runtime {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.runtime-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  height: auto;
+  min-height: 42px;
+  padding: 4px 9px;
+  text-align: left;
+  color: var(--muted);
+}
+.runtime-choice strong { font: 12px var(--mono); color: inherit }
+.runtime-choice small { font-size: 10px; line-height: 1.2 }
+.runtime-choice[aria-pressed=true] {
+  color: #fff;
+  background: #303030;
+  border-color: #888;
+}
+.runtime-choice:disabled { opacity: .7 }
 #run { background: #ddd; color: #181818; border-color: transparent }
 #run:enabled:hover { background: white }
 #info, .bar button { border: 0; padding: 0; background: none; color: #bbb }
@@ -62,9 +87,16 @@ dialog { background: var(--bg); border: 1px solid #666; max-width: min(430px, 92
 dialog::backdrop { background: #0009 }
 dialog h2 { font-weight: 600 }
 
+@media (max-width: 920px) {
+  header { flex-wrap: wrap; padding-block: 8px }
+  .runtime { order: 1; width: 100%; flex-wrap: wrap }
+}
+
 @media (max-width: 720px) {
   body { height: auto }
   header { display: grid; grid-template-columns: 1fr auto auto; padding: 8px 12px; font-size: 13px }
+  .runtime { grid-column: 1 / -1 }
+  .runtime-choice { flex: 1; min-width: 145px }
   h1 { margin: 0; font-size: 14px }
   #info, a { grid-row: 1; margin: 0 }
   #info { grid-column: 2; white-space: nowrap }
