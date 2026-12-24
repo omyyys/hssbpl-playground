@@ -4,7 +4,7 @@ import recursion from './examples/recursion.sbpl?raw'
 import loops from './examples/loops.sbpl?raw'
 import structs from './examples/structs.sbpl?raw'
 import heap from './examples/heap.sbpl?raw'
-import matmul from './examples/matmul.sbpl?raw'
+import linalg from './examples/linalg.sbpl?raw'
 
 const square = `include "stdio.sbpl"
 
@@ -20,7 +20,7 @@ const examples = {
   Loops: loops,
   Structs: structs,
   'Heap memory': heap,
-  'Matrix multiplication': matmul,
+  'Linear algebra': linalg,
 }
 
 const select = document.querySelector<HTMLSelectElement>('#examples')!

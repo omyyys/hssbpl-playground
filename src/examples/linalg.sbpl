@@ -1,0 +1,25 @@
+include "extras/linalg.sbpl"
+
+; Entries are listed row by row, followed by the number of rows and columns.
+[ 5.0 3.0 2.0 1.0
+  3.0 5.0 1.0 2.0
+  2.0 1.0 5.0 3.0
+  1.0 2.0 3.0 5.0 ] 4 4 mat let A
+
+[ 21.0 24.0 31.0 34.0 ] 4 1 mat let b
+
+"det(A) = " prints A matdet putf64
+
+"\nA * A =" puts
+A A matmul_new putmat
+
+"\nInverse of A =" puts
+A matinv_new putmat
+
+"\nSolution of A * x = b:" puts
+A b matsolve_new putmat
+
+"\nEigenvalues of A:" puts
+A mateig_new let values vectors
+
+values putmat
