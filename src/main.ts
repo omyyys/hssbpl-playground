@@ -30,6 +30,7 @@ const stop = document.querySelector<HTMLButtonElement>('#stop')!
 const clear = document.querySelector<HTMLButtonElement>('#clear')!
 const saved = document.querySelector('#saved')!
 const status = document.querySelector('#status')!
+const elapsed = document.querySelector('#elapsed')!
 const detail = document.querySelector('#detail')!
 const stdout = document.querySelector('#stdout')!
 const stderr = document.querySelector('#stderr')!
@@ -73,10 +74,28 @@ select.onchange = () => {
 
 function reset() {
   stdout.textContent = stderr.textContent = detail.textContent = ''
+  elapsed.textContent = '—'
   status.textContent = document.body.dataset.state = 'Ready'
 }
 
-const runner = createRunner((state, message) => {
+let started: number
+let ticker: number | undefined
+
+function showTime(ms: number) {
+  elapsed.textContent = ms < 1000 ? ms.toFixed(1) + ' ms' : (ms / 1000).toFixed(3) + ' s'
+}
+
+const runner = createRunner((state, message, elapsedMs) => {
+  if (state === 'Running') {
+    started = performance.now()
+    showTime(0)
+    ticker = window.setInterval(() => showTime(performance.now() - started), 50)
+  } else if (ticker !== undefined) {
+    clearInterval(ticker)
+    ticker = undefined
+    // Stopping or timing out terminates the worker before it can report a duration.
+    showTime(elapsedMs ?? performance.now() - started)
+  }
   const busy = state === 'Loading' || state === 'Running'
   run.disabled = select.disabled = clear.disabled = busy
   interpreterButtons.forEach(button => { button.disabled = busy })

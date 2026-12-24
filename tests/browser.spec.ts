@@ -154,6 +154,27 @@ test('Stop terminates a running worker and allows a fresh run', async ({ page })
   expect((await execute(page, '9 print')).stdout).toBe('9\n')
 })
 
+test('execution timer ticks while running, freezes on Stop and resets on Clear', async ({ page }) => {
+  const timer = page.getByRole('timer', { name: 'Execution time' })
+  await expect(timer).toHaveText('—')
+  await page.getByRole('button', { name: /hssbpl/ }).click()
+  await edit(page, 'while 1 do end')
+  await page.clock.install()
+  await page.click('#run')
+  await expect(page.locator('#status')).toHaveText('Running')
+  const initial = await timer.textContent()
+  await page.clock.fastForward(150)
+  await expect(timer).not.toHaveText(initial!)
+  await page.click('#stop')
+  await expect(page.locator('#status')).toHaveText('Stopped')
+  const stopped = await timer.innerText()
+  expect(stopped).toMatch(/^\d+\.\d+ (ms|s)$/)
+  await page.clock.fastForward(200)
+  await expect(timer).toHaveText(stopped)
+  await page.click('#clear')
+  await expect(timer).toHaveText('—')
+})
+
 test('execution and startup deadlines', async ({ page }) => {
   // Shorten only the page timers, leaving worker execution unchanged.
   await page.addInitScript(() => {
@@ -166,11 +187,13 @@ test('execution and startup deadlines', async ({ page }) => {
   await page.click('#run')
   await expect(page.locator('.runtime-choice').first()).toBeDisabled()
   await expect(page.locator('#detail')).toContainText('Startup timed out')
+  await expect(page.getByRole('timer')).toHaveText('—')
   await expect(page.locator('.runtime-choice').first()).toBeEnabled()
   await page.unroute('**/sbpl.wasm')
   await edit(page, 'while 1 do end')
   await page.click('#run')
   await expect(page.locator('#detail')).toContainText('Execution timed out')
+  await expect(page.getByRole('timer')).toHaveText(/\d+\.\d+ ms/)
   expect((await execute(page, '1 print')).stdout).toBe('1\n')
 })
 
@@ -234,8 +257,10 @@ test('switching interpreters keeps the draft and input and loads matching runtim
     await expect(name === 'sbplsbpl' ? sbplsbpl : hssbpl).toHaveAttribute('aria-pressed', 'true')
     await expect(page.locator('header a')).toHaveAttribute('href', 'https://github.com/omyyys/sbplsbpl')
     await expect(page.locator('#stdout')).toBeEmpty()
+    await expect(page.getByRole('timer')).toHaveText('—')
     await page.click('#run')
     expect(await result(page)).toEqual({ stdout: 'Z', stderr: '' })
+    await expect(page.getByRole('timer')).toHaveText(/^\d+\.\d+ (ms|s)$/)
   }
   expect(requests.sort()).toEqual(['hssbpl', 'sbplsbpl'].flatMap(name => [
     baseURL + name + '/sbpl.wasm', baseURL + name + '/std/stdio.sbpl',

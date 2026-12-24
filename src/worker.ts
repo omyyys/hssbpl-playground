@@ -58,6 +58,7 @@ self.onmessage = async ({ data }: MessageEvent<Run>) => {
   const { id, base, interpreter, source, stdin } = data
   const io = output(id)
   let phase = 'Loading runtime failed'
+  let started: number | undefined
   let result: Reply
   try {
     const runtime = cache.get(interpreter) ?? await load(base, interpreter)
@@ -74,11 +75,13 @@ self.onmessage = async ({ data }: MessageEvent<Run>) => {
     const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: wasi.wasiImport })
     phase = 'Execution failed'
     send({ id, type: 'running' })
+    started = performance.now()
     const code = wasi.start(instance as Parameters<WASI['start']>[0])
-    result = { id, type: 'exit', code }
+    result = { id, type: 'exit', code, elapsedMs: performance.now() - started }
   } catch (error) {
+    const elapsedMs = started === undefined ? undefined : performance.now() - started
     if (error instanceof WebAssembly.RuntimeError) phase = 'WebAssembly trap'
-    result = { id, type: 'failure', message: phase + ' — ' + String(error) }
+    result = { id, type: 'failure', message: phase + ' — ' + String(error), elapsedMs }
   }
   io.finish()
   send(result)

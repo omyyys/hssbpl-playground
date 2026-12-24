@@ -3,7 +3,7 @@ import type { Reply, Run } from './protocol'
 export type Status = 'Ready' | 'Loading' | 'Running' | 'Completed' | 'Stopped' | 'Error'
 
 export function createRunner(
-  status: (state: Status, detail?: string) => void,
+  status: (state: Status, detail?: string, elapsedMs?: number) => void,
   output: (stdout: string, stderr: string) => void,
 ) {
   let worker: Worker | undefined
@@ -11,14 +11,14 @@ export function createRunner(
   let sequence = 0
   let active = 0
 
-  function finish(state: Status, detail?: string) {
+  function finish(state: Status, detail?: string, elapsedMs?: number) {
     clearTimeout(timer)
     active = 0
     if (state !== 'Completed') {
       worker?.terminate()
       worker = undefined
     }
-    status(state, detail)
+    status(state, detail, elapsedMs)
   }
 
   function receive({ data }: MessageEvent<Reply>) {
@@ -33,10 +33,10 @@ export function createRunner(
         output(data.stdout, data.stderr)
         break
       case 'exit':
-        finish(data.code === 0 ? 'Completed' : 'Error', 'Exit code ' + data.code)
+        finish(data.code === 0 ? 'Completed' : 'Error', 'Exit code ' + data.code, data.elapsedMs)
         break
       case 'failure':
-        finish('Error', data.message)
+        finish('Error', data.message, data.elapsedMs)
     }
   }
 

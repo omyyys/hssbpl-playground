@@ -81,6 +81,18 @@ pre, textarea { margin: 0; font: 15px/1.6 var(--mono) }
 pre { white-space: pre-wrap; overflow-wrap: anywhere }
 #detail { color: var(--muted); font: 13px/1.6 var(--mono); overflow-wrap: anywhere }
 pre:not(:empty) ~ #detail { margin-top: 12px }
+.timing {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 6px 16px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.timing svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round }
+#elapsed { min-width: 8ch; text-align: right; font-family: var(--mono); color: #ddd }
 textarea { width: 100%; resize: none; border: none; background: transparent; color: inherit }
 :focus-visible, #editor .cm-focused { outline: 1px solid #aaa; outline-offset: -1px }
 dialog { background: var(--bg); border: 1px solid #666; max-width: min(430px, 92vw); padding: 20px; line-height: 1.55 }
@@ -102,6 +114,7 @@ dialog h2 { font-weight: 600 }
   #info { grid-column: 2; white-space: nowrap }
   a { grid-column: 3; height: 32px; gap: 6px; padding: 0 8px }
   .bar { padding: 0 12px; gap: 10px; font-size: 12px }
+  .timing { padding-inline: 12px }
   #position { display: none }
   main { grid-template-columns: 1fr; grid-template-rows: max(260px, 44dvh) max(160px, 28dvh) max(125px, calc(28dvh - 87px)) }
   .source { grid-row: auto }

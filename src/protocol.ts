@@ -9,6 +9,6 @@ export interface Run {
 export type Reply = { id: number } & (
   | { type: 'running' }
   | { type: 'output', stdout: string, stderr: string }
-  | { type: 'exit', code: number }
-  | { type: 'failure', message: string }
+  | { type: 'exit', code: number, elapsedMs: number }
+  | { type: 'failure', message: string, elapsedMs?: number }
 )
