@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
 const read = (file: string) => readFileSync(file, 'utf8')
 const stdio = 'include "stdio.sbpl"\n'
@@ -79,8 +79,10 @@ test('default, shortcuts, examples, isolated input and local assets', async ({ p
     requests.push(req.url())
   })
   await page.reload()
+  await expect(page.locator('header a')).toHaveAttribute('href', 'https://github.com/omyyys/sbplsbpl')
   await page.click('#run')
   expect(await result(page)).toEqual({ stdout: '25\n', stderr: '' })
+  await expect(page.getByRole('timer')).toHaveText(/^\d+\.\d+ (ms|s)$/)
   for (const shortcut of ['Control+Enter', 'Meta+Enter']) {
     await page.keyboard.press(shortcut)
     expect((await result(page)).stdout).toBe('25\n')
@@ -107,26 +109,32 @@ STDOUT buffer count sys_write drop`
   expect((await execute(page, stdio + '"abc" puts')).stdout).toBe('abc\n')
   expect((await execute(page, 'include "https://example.invalid/private.sbpl"', 1)).stderr).toContain('include file not found')
   expect(requests.every(url => url.startsWith(baseURL!) &&
-    /^(index\.html|assets\/[\w-]+\.(js|css)|sbplsbpl\/sbpl\.wasm|sbplsbpl\/std\/\w+\.sbpl)?$/.test(url.slice(baseURL!.length)))).toBe(true)
-  expect(requests.filter(url => url.endsWith('.wasm'))).toEqual([baseURL + 'sbplsbpl/sbpl.wasm'])
+    /^(index\.html|assets\/[\w-]+\.(js|css)|sbpl\.wasm|std\/(?:\w+\/)*\w+\.sbpl)?$/.test(url.slice(baseURL!.length)))).toBe(true)
+  expect(requests.filter(url => url.endsWith('.wasm'))).toEqual([baseURL + 'sbpl.wasm'])
   expect(requests.filter(url => url.endsWith('.sbpl')).sort()).toEqual(
-    readdirSync('public/sbplsbpl/std').sort().map(name => baseURL + 'sbplsbpl/std/' + name))
+    readdirSync('sbplsbpl/std', { recursive: true, encoding: 'utf8' }).filter(name => name.endsWith('.sbpl'))
+      .sort().map(name => baseURL + 'std/' + name))
 })
 
-for (const group of ['shared', 'native', 'interpreter', 'errors/typecheck', 'errors/runtime']) {
+for (const group of ['shared', 'errors/lexer', 'errors/parser', 'errors/typecheck', 'errors/runtime']) {
   test('pinned fixtures — ' + group, async ({ page }) => {
     test.setTimeout(90000)
-    const dir = 'hssbpl/tests/' + group
+    const dir = 'sbplsbpl/tests/' + group
     const errors = group.startsWith('errors/')
     const fixtures = readdirSync(dir).filter(file => file.endsWith('.sbpl'))
     expect(fixtures.length).toBeGreaterThan(0)
     for (const file of fixtures) {
+      // The editor accepts one file. The WASI suite runs the multi-file include fixture.
+      if (file === 'preprocess.sbpl') continue
       await test.step(file, async () => {
         const path = dir + '/' + file
-        const actual = await execute(page, read(path), errors ? 1 : 0)
-        const expected = read(path.replace('.sbpl', errors ? '.err' : '.txt'))
-        if (errors) expect(actual.stderr?.split('\n')[0]).toBe('main.sbpl:' + expected.trimEnd())
-        else expect(actual).toEqual({ stdout: expected, stderr: '' })
+        const source = file === 'rule110.sbpl' ? 'sbplsbpl/examples/rule110.sbpl' : path
+        const actual = await execute(page, read(source), errors ? 1 : 0)
+        const output = path.replace(/\.sbpl$/, '.txt')
+        const stderr = errors
+          ? 'main.sbpl:' + read(path.replace(/\.sbpl$/, '.err')).replaceAll(file + ':', 'main.sbpl:')
+          : ''
+        expect(actual).toEqual({ stdout: errors && !existsSync(output) ? '' : read(output), stderr })
       })
     }
   })
@@ -157,7 +165,6 @@ test('Stop terminates a running worker and allows a fresh run', async ({ page })
 test('execution timer ticks while running, freezes on Stop and resets on Clear', async ({ page }) => {
   const timer = page.getByRole('timer', { name: 'Execution time' })
   await expect(timer).toHaveText('—')
-  await page.getByRole('button', { name: /hssbpl/ }).click()
   await edit(page, 'while 1 do end')
   await page.clock.install()
   await page.click('#run')
@@ -185,10 +192,10 @@ test('execution and startup deadlines', async ({ page }) => {
   await page.reload()
   await page.route('**/sbpl.wasm', () => {})
   await page.click('#run')
-  await expect(page.locator('.runtime-choice').first()).toBeDisabled()
+  await expect(page.locator('#examples')).toBeDisabled()
   await expect(page.locator('#detail')).toContainText('Startup timed out')
   await expect(page.getByRole('timer')).toHaveText('—')
-  await expect(page.locator('.runtime-choice').first()).toBeEnabled()
+  await expect(page.locator('#examples')).toBeEnabled()
   await page.unroute('**/sbpl.wasm')
   await edit(page, 'while 1 do end')
   await page.click('#run')
@@ -240,35 +247,4 @@ test('layout and draft restoration without execution', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
   await page.click('#run')
   expect((await result(page)).stdout).toBe('1234\n')
-})
-
-test('switching interpreters keeps the draft and input and loads matching runtimes', async ({ page, baseURL }) => {
-  const sbplsbpl = page.getByRole('button', { name: /sbplsbpl/ })
-  const hssbpl = page.getByRole('button', { name: /hssbpl/ })
-  const requests: string[] = []
-  page.on('request', req => {
-    if (req.url().endsWith('.wasm') || req.url().endsWith('/stdio.sbpl')) requests.push(req.url())
-  })
-  await expect(sbplsbpl).toHaveAttribute('aria-pressed', 'true')
-  await edit(page, stdio + 'getchar putchar')
-  await page.fill('#stdin', 'Z')
-  for (const name of ['sbplsbpl', 'hssbpl', 'sbplsbpl']) {
-    await (name === 'sbplsbpl' ? sbplsbpl : hssbpl).click()
-    await expect(name === 'sbplsbpl' ? sbplsbpl : hssbpl).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('header a')).toHaveAttribute('href', 'https://github.com/omyyys/sbplsbpl')
-    await expect(page.locator('#stdout')).toBeEmpty()
-    await expect(page.getByRole('timer')).toHaveText('—')
-    await page.click('#run')
-    expect(await result(page)).toEqual({ stdout: 'Z', stderr: '' })
-    await expect(page.getByRole('timer')).toHaveText(/^\d+\.\d+ (ms|s)$/)
-  }
-  expect(requests.sort()).toEqual(['hssbpl', 'sbplsbpl'].flatMap(name => [
-    baseURL + name + '/sbpl.wasm', baseURL + name + '/std/stdio.sbpl',
-  ]))
-
-  // Only the pinned sbplsbpl library defines SYS_GETPID.
-  expect((await execute(page, 'include "linux.sbpl"\nSYS_GETPID print')).stdout).toBe('39\n')
-  await hssbpl.click()
-  await page.click('#run')
-  expect((await result(page, 1)).stderr).toContain('undefined symbol or function: SYS_GETPID')
 })

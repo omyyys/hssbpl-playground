@@ -1,0 +1,10 @@
+3 let n
+0 let total
+
+while n dup print 0 > do
+    total n + let total
+    n 1 - let n
+end
+
+total print
+n print

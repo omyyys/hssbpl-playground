@@ -11,16 +11,6 @@
   <header>
     <h1>SBPL playground</h1>
     <select id="examples" aria-label="Examples"><option value="" disabled hidden>Custom</option></select>
-    <div class="runtime" role="group" aria-label="Choose interpreter">
-      <button class="runtime-choice" type="button" data-interpreter="sbplsbpl" aria-pressed="true">
-        <strong>sbplsbpl</strong>
-        <small>Written in SBPL itself, self-hosted</small>
-      </button>
-      <button class="runtime-choice" type="button" data-interpreter="hssbpl" aria-pressed="false">
-        <strong>hssbpl</strong>
-        <small>Original interpreter written in Haskell</small>
-      </button>
-    </div>
     <button id="run" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl+Enter or Cmd+Enter">Run</button>
     <button id="stop" disabled>Stop</button>
     <button id="info">Runtime limits</button>
@@ -65,7 +55,7 @@
   </main>
   <dialog aria-label="Runtime limits">
     <h2>Runtime limits</h2>
-    <p>Each run starts fresh with your code, stdin and eight standard library modules. Only the source draft is saved locally.</p>
+    <p>Each run starts fresh with your code, stdin and the sbplsbpl standard library. Only the source draft is saved locally.</p>
     <p>Source and stdin can each use 256 KiB. Output is limited to 1 MiB across stdout and stderr.</p>
     <p>Startup allows 30 seconds. Execution allows 5 seconds, 10 million steps and 1,024 nested calls.</p>
     <p>WebAssembly supports stdin, stdout, stderr, heap allocation, time and exit. File opening, sleep and process syscalls return <code>-ENOSYS</code> (−38).</p>

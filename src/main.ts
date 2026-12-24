@@ -1,7 +1,7 @@
 import { createEditor } from './editor'
 import { createRunner } from './runner'
-import recursion from '../hssbpl/tests/shared/recursion.sbpl?raw'
-import loops from '../hssbpl/tests/shared/loop_state.sbpl?raw'
+import recursion from './examples/recursion.sbpl?raw'
+import loops from './examples/loops.sbpl?raw'
 import structs from './examples/structs.sbpl?raw'
 import heap from './examples/heap.sbpl?raw'
 
@@ -22,8 +22,6 @@ const examples = {
 }
 
 const select = document.querySelector<HTMLSelectElement>('#examples')!
-const interpreterButtons = [...document.querySelectorAll<HTMLButtonElement>('.runtime-choice')]
-let interpreter = 'sbplsbpl'
 const stdin = document.querySelector('textarea')!
 const run = document.querySelector<HTMLButtonElement>('#run')!
 const stop = document.querySelector<HTMLButtonElement>('#stop')!
@@ -98,7 +96,6 @@ const runner = createRunner((state, message, elapsedMs) => {
   }
   const busy = state === 'Loading' || state === 'Running'
   run.disabled = select.disabled = clear.disabled = busy
-  interpreterButtons.forEach(button => { button.disabled = busy })
   stop.disabled = !busy
   status.textContent = document.body.dataset.state = state
   const silent = state === 'Completed' && !stdout.textContent && !stderr.textContent
@@ -108,20 +105,10 @@ const runner = createRunner((state, message, elapsedMs) => {
   if (err) stderr.append(err)
 })
 
-interpreterButtons.forEach(button => {
-  button.onclick = () => {
-    interpreter = button.dataset.interpreter!
-    interpreterButtons.forEach(choice => {
-      choice.setAttribute('aria-pressed', String(choice === button))
-    })
-    reset()
-  }
-})
-
 function start() {
   if (run.disabled) return
   reset()
-  runner.run(interpreter, editor.state.doc.toString(), stdin.value)
+  runner.run(editor.state.doc.toString(), stdin.value)
 }
 
 clear.onclick = reset

@@ -1,20 +1,16 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
-function standardLibrary(name: string) {
-  const dir = 'public/' + name
-  if (!existsSync(dir + '/sbpl.wasm') || !existsSync(dir + '/std')) {
-    throw new Error(`Missing ${name} assets. Run ./build-wasm.sh before starting Vite.`)
-  }
-  return readdirSync(dir + '/std').filter(file => file.endsWith('.sbpl'))
+const publicDir = 'public/sbplsbpl'
+if (!existsSync(publicDir + '/sbpl.wasm') || !existsSync(publicDir + '/std/stdio.sbpl')) {
+  throw new Error('Missing sbplsbpl assets. Run ./build-wasm.sh before starting Vite.')
 }
+
+const library = readdirSync(publicDir + '/std', { recursive: true, encoding: 'utf8' })
+  .filter(path => path.endsWith('.sbpl'))
 
 export default defineConfig({
   base: '/sbpl-playground/',
-  define: {
-    __STDLIB__: JSON.stringify({
-      hssbpl: standardLibrary('hssbpl'),
-      sbplsbpl: standardLibrary('sbplsbpl'),
-    }),
-  },
+  publicDir,
+  define: { __STDLIB__: JSON.stringify(library) },
 })
