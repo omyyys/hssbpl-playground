@@ -1,0 +1,54 @@
+include "extras/linalg.sbpl"
+include "random.sbpl"
+
+; Entries are listed row by row, followed by the number of rows and columns.
+[ 1.0  2.0  3.0  4.0
+  5.0  6.0  7.0  8.0
+  9.0 10.0 11.0 12.0 ] 3 4 mat let A
+
+[ 1.0 0.0 2.0
+  0.0 1.0 2.0
+  1.0 1.0 0.0
+  2.0 0.0 1.0 ] 4 3 mat let B
+
+A B matmul_new let C
+"A * B =" puts
+C putmat
+
+A free B free C free
+
+define N 30
+
+func random_matrix int64 int64 : ptr@Matrix in
+    matrix let m
+    m matsize let size
+
+    0 let i
+    while i size < do
+        m Matrix.data ?? i random float64$$
+        i 1 + let i
+    end
+
+    m
+end
+
+42 srand
+
+N N random_matrix let P
+N N random_matrix let Q
+P Q matmul_new let R
+
+"\nMultiplied two random " prints N printi64 "x" prints N printi64 " matrices" puts
+"Trace of P * Q = " prints R mattrace putf64
+
+; Check the product with a random vector: (P * Q) * v must equal P * (Q * v).
+N 1 random_matrix let v
+R v matmul_new let left
+Q v matmul_new let Qv
+P Qv matmul_new let right
+
+"(P * Q) * v = P * (Q * v): " prints
+if left right 1e-9 mateq? then "yes" puts else "no" puts end
+
+P free Q free R free
+v free left free Qv free right free

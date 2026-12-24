@@ -78,6 +78,7 @@ dialog h2 { font-weight: 600 }
   body { height: auto }
   header { display: grid; grid-template-columns: 1fr auto auto; padding: 8px 12px; font-size: 13px }
   h1 { margin: 0; font-size: 14px }
+  #examples { min-width: 0 }
   #info, a { grid-row: 1; margin: 0 }
   #info { grid-column: 2; white-space: nowrap }
   a { grid-column: 3; height: 32px; gap: 6px; padding: 0 8px }

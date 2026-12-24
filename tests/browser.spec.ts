@@ -90,6 +90,15 @@ test('default, shortcuts, examples, isolated input and local assets', async ({ p
   for (const [label, expected] of [
     ['Recursion', '3628800\n'], ['Loops', '3\n2\n1\n0\n6\n0\n'],
     ['Structs', 'Area = 42\nBytes = 16\n'], ['Heap memory', '0\n91\n1\n'],
+    ['Matrix multiplication', `A * B =
+12.0000000000 5.0000000000 10.0000000000
+28.0000000000 13.0000000000 30.0000000000
+44.0000000000 21.0000000000 50.0000000000
+
+Multiplied two random 30x30 matrices
+Trace of P * Q = 197.9820994149
+(P * Q) * v = P * (Q * v): yes
+`],
   ]) {
     await page.selectOption('#examples', { label })
     await page.fill('#stdin', 'secret input é')

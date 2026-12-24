@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "update:sbplsbpl": "./update-sbplsbpl.sh",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
