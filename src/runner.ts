@@ -1,6 +1,6 @@
-import type { Reply, Run } from './protocol'
+import type { Mode, Reply, Run } from './protocol'
 
-export type Status = 'Ready' | 'Loading' | 'Running' | 'Completed' | 'Stopped' | 'Error'
+export type Status = 'Ready' | 'Loading' | 'Compiling' | 'Running' | 'Completed' | 'Stopped' | 'Error'
 
 export function createRunner(
   status: (state: Status, detail?: string, elapsedMs?: number) => void,
@@ -21,13 +21,22 @@ export function createRunner(
     status(state, detail, elapsedMs)
   }
 
+  function deadline(phase: string, seconds: number) {
+    clearTimeout(timer)
+    const message = `${phase} timed out after ${seconds} seconds.`
+    timer = window.setTimeout(() => finish('Error', message), seconds * 1000)
+  }
+
   function receive({ data }: MessageEvent<Reply>) {
     if (data.id !== active) return
     switch (data.type) {
+      case 'compiling':
+        deadline('Compilation', 5)
+        status('Compiling')
+        break
       case 'running':
-        clearTimeout(timer)
-        timer = window.setTimeout(() => finish('Error', 'Execution timed out after 5 seconds.'), 5000)
-        status('Running')
+        deadline('Execution', 5)
+        status('Running', undefined, data.compileMs)
         break
       case 'output':
         output(data.stdout, data.stderr)
@@ -40,7 +49,7 @@ export function createRunner(
     }
   }
 
-  function run(source: string, stdin: string) {
+  function run(mode: Mode, source: string, stdin: string) {
     if (active) return
     for (const [name, value] of Object.entries({ Source: source, Stdin: stdin })) {
       if (new TextEncoder().encode(value).length > 256 * 1024) {
@@ -51,7 +60,7 @@ export function createRunner(
 
     active = ++sequence
     status('Loading')
-    timer = window.setTimeout(() => finish('Error', 'Startup timed out after 30 seconds.'), 30000)
+    deadline('Startup', 30)
     try {
       worker ??= new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
       worker.onmessage = receive
@@ -61,7 +70,7 @@ export function createRunner(
       worker.onerror = failed
       worker.onmessageerror = failed
       const base = new URL(import.meta.env.BASE_URL, document.baseURI).href
-      worker.postMessage({ id: active, base, source, stdin } satisfies Run)
+      worker.postMessage({ id: active, mode, base, source, stdin } satisfies Run)
     } catch (error) {
       finish('Error', 'Worker failed — ' + String(error))
     }

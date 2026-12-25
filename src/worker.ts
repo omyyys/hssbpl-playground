@@ -1,26 +1,31 @@
 import { ConsoleStdout, Directory, File, OpenFile, PreopenDirectory, WASI } from '@bjorn3/browser_wasi_shim'
-import type { Reply, Run } from './protocol'
+import type wabt from 'wabt'
+import type { Mode, Reply, Run } from './protocol'
 
 declare const __STDLIB__: string[]
 const send = (reply: Reply) => self.postMessage(reply)
 const encoder = new TextEncoder()
 
-async function load(base: string) {
+type Library = { name: string, bytes: ArrayBuffer }[]
+const modules: Partial<Record<Mode, Promise<WebAssembly.Module>>> = {}
+let library: Promise<Library> | undefined
+let assembler: ReturnType<typeof wabt> | undefined
+
+function load(base: string, mode: Mode) {
   async function fetchBytes(path: string) {
     const response = await fetch(new URL(path, base))
     if (!response.ok) throw new Error(`${path} (HTTP ${response.status})`)
     return response.arrayBuffer()
   }
-  const [module, library] = await Promise.all([
-    fetchBytes('sbpl.wasm').then(bytes => WebAssembly.compile(bytes)),
-    Promise.all(__STDLIB__.map(async name => ({ name, bytes: await fetchBytes('std/' + name) }))),
-  ])
-  return { module, library }
+  const path = mode === 'compiler' ? 'compiler.wasm' : 'sbpl.wasm'
+  modules[mode] ??= fetchBytes(path).then(bytes => WebAssembly.compile(bytes))
+  library ??= Promise.all(__STDLIB__.map(async name => ({ name, bytes: await fetchBytes('std/' + name) })))
+  if (mode === 'interpreter') return Promise.all([modules[mode], library])
+  assembler ??= import('wabt').then(module => module.default())
+  return Promise.all([modules[mode], library, assembler])
 }
 
-let runtime: Awaited<ReturnType<typeof load>> | undefined
-
-function standardLibrary(library: { name: string, bytes: ArrayBuffer }[]) {
+function standardLibrary(library: Library) {
   const std = new Directory([])
   for (const { name, bytes } of library) {
     const parts = name.split('/')
@@ -71,32 +76,66 @@ function output(id: number) {
   }
 }
 
+async function command(module: WebAssembly.Module, wasi: WASI) {
+  const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: wasi.wasiImport })
+  return () => wasi.start(instance as Parameters<WASI['start']>[0])
+}
+
+function assemble(tool: Awaited<ReturnType<typeof wabt>>, text: string) {
+  const wat = tool.parseWat('main.wat', text)
+  try {
+    return WebAssembly.compile(wat.toBinary({}).buffer.slice())
+  } finally {
+    wat.destroy()
+  }
+}
+
 self.onmessage = async ({ data }: MessageEvent<Run>) => {
-  const { id, base, source, stdin } = data
+  const { id, mode, base, source, stdin } = data
   const io = output(id)
   let phase = 'Loading runtime failed'
   let started: number | undefined
   let result: Reply
   try {
-    runtime ??= await load(base)
-    const { module, library } = runtime
+    const [module, files, tool] = await load(base, mode)
     const root = new PreopenDirectory('.', new Map<string, File | Directory>([
       ['main.sbpl', new File(encoder.encode(source))],
-      ['std', standardLibrary(library)],
+      ['std', standardLibrary(files)],
     ]))
-    const wasi = new WASI(['sbpl', 'main.sbpl'], [], [
-      new OpenFile(new File(encoder.encode(stdin))), io.stdout, io.stderr, root,
-    ], { debug: false })
-    const instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: wasi.wasiImport })
+    const input = new OpenFile(new File(encoder.encode(stdin)))
+    const args = ['sbpl', 'main.sbpl']
+    let run
+    let compileMs
+    if (tool) {
+      // Compiler stdout is WAT, kept separate from program output and its byte budget.
+      let text = ''
+      const decoder = new TextDecoder()
+      const wat = new ConsoleStdout(bytes => { text += decoder.decode(bytes) })
+      const compile = await command(module, new WASI(args, [], [
+        new OpenFile(new File([])), wat, io.stderr, root,
+      ], { debug: false }))
+      phase = 'Compilation failed'
+      send({ id, type: 'compiling' })
+      started = performance.now()
+      const code = compile()
+      if (code !== 0) throw new Error('Exit code ' + code)
+      const program = await assemble(tool, text)
+      // Give the generated program only its own arguments and standard streams.
+      run = await command(program, new WASI(['main.sbpl'], [], [input, io.stdout, io.stderr], { debug: false }))
+      compileMs = performance.now() - started
+    } else {
+      run = await command(module, new WASI(args, [], [input, io.stdout, io.stderr, root], { debug: false }))
+    }
     phase = 'Execution failed'
-    send({ id, type: 'running' })
+    send({ id, type: 'running', compileMs })
     started = performance.now()
-    const code = wasi.start(instance as Parameters<WASI['start']>[0])
+    const code = run()
     result = { id, type: 'exit', code, elapsedMs: performance.now() - started }
   } catch (error) {
     const elapsedMs = started === undefined ? undefined : performance.now() - started
-    if (error instanceof WebAssembly.RuntimeError) phase = 'WebAssembly trap'
-    result = { id, type: 'failure', message: phase + ' — ' + String(error), elapsedMs }
+    if (error instanceof WebAssembly.RuntimeError) phase += ' — WebAssembly trap'
+    const reason = error instanceof Error ? error.message : String(error)
+    result = { id, type: 'failure', message: phase + ' — ' + reason, elapsedMs }
   }
   io.finish()
   send(result)

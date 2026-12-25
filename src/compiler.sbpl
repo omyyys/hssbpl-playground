@@ -1,0 +1,26 @@
+define LIMIT 65536
+define SOURCE_LIMIT 1048576
+
+include "frontend.sbpl"
+include "linux_runtime.sbpl"
+include "codegen.sbpl"
+
+; Driver globals referenced by the shared codegen
+var run_after bool
+var keep_asm bool
+var output_file string
+var wasm_target bool
+
+wasi_host true !!
+silent true !!
+wasm_target true !!
+argv 1 + ?? load_program let count
+
+; Follow compile_program through WAT generation, the worker runs the assembler
+count program mark_reachable
+count program bindings layout_frames
+count program layout_wasm
+asm_fd STDOUT !!
+count program bindings generate_wat
+flush_asm
+asm_failed ?? ! "cannot write WebAssembly text" assert_msg

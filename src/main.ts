@@ -1,4 +1,5 @@
 import { createEditor } from './editor'
+import type { Mode } from './protocol'
 import { createRunner } from './runner'
 import recursion from './examples/recursion.sbpl?raw'
 import loops from './examples/loops.sbpl?raw'
@@ -26,11 +27,15 @@ const examples = {
 const select = document.querySelector<HTMLSelectElement>('#examples')!
 const stdin = document.querySelector('textarea')!
 const run = document.querySelector<HTMLButtonElement>('#run')!
+const interpreter = document.querySelector<HTMLButtonElement>('#interpreter')!
+const compiler = document.querySelector<HTMLButtonElement>('#compiler')!
 const stop = document.querySelector<HTMLButtonElement>('#stop')!
 const clear = document.querySelector<HTMLButtonElement>('#clear')!
 const saved = document.querySelector('#saved')!
 const status = document.querySelector('#status')!
 const elapsed = document.querySelector('#elapsed')!
+const compilation = document.querySelector<HTMLElement>('#compilation')!
+const compiled = document.querySelector('#compiled')!
 const detail = document.querySelector('#detail')!
 const stdout = document.querySelector('#stdout')!
 const stderr = document.querySelector('#stderr')!
@@ -72,32 +77,49 @@ select.onchange = () => {
   editor.focus()
 }
 
+let mode: Mode = 'interpreter'
+
+function setMode(next: Mode) {
+  if (mode === next) return
+  mode = next
+  interpreter.ariaPressed = String(mode === 'interpreter')
+  compiler.ariaPressed = String(mode === 'compiler')
+  compilation.hidden = mode !== 'compiler'
+  reset()
+}
+
+interpreter.onclick = () => setMode('interpreter')
+compiler.onclick = () => setMode('compiler')
+
 function reset() {
   stdout.textContent = stderr.textContent = detail.textContent = ''
-  elapsed.textContent = '—'
+  compiled.textContent = elapsed.textContent = '—'
   status.textContent = document.body.dataset.state = 'Ready'
 }
 
 let started: number
 let ticker: number | undefined
+let activeTimer: Element
 
 function showTime(ms: number) {
-  elapsed.textContent = ms < 1000 ? ms.toFixed(1) + ' ms' : (ms / 1000).toFixed(3) + ' s'
+  activeTimer.textContent = ms < 1000 ? ms.toFixed(1) + ' ms' : (ms / 1000).toFixed(3) + ' s'
 }
 
 const runner = createRunner((state, message, elapsedMs) => {
-  if (state === 'Running') {
-    started = performance.now()
-    showTime(0)
-    ticker = window.setInterval(() => showTime(performance.now() - started), 50)
-  } else if (ticker !== undefined) {
+  if (ticker !== undefined) {
     clearInterval(ticker)
     ticker = undefined
     // Stopping or timing out terminates the worker before it can report a duration.
     showTime(elapsedMs ?? performance.now() - started)
   }
-  const busy = state === 'Loading' || state === 'Running'
-  run.disabled = select.disabled = clear.disabled = busy
+  if (state === 'Compiling' || state === 'Running') {
+    activeTimer = state === 'Compiling' ? compiled : elapsed
+    started = performance.now()
+    showTime(0)
+    ticker = window.setInterval(() => showTime(performance.now() - started), 50)
+  }
+  const busy = state === 'Loading' || state === 'Compiling' || state === 'Running'
+  interpreter.disabled = compiler.disabled = run.disabled = select.disabled = clear.disabled = busy
   stop.disabled = !busy
   status.textContent = document.body.dataset.state = state
   const silent = state === 'Completed' && !stdout.textContent && !stderr.textContent
@@ -110,7 +132,7 @@ const runner = createRunner((state, message, elapsedMs) => {
 function start() {
   if (run.disabled) return
   reset()
-  runner.run(editor.state.doc.toString(), stdin.value)
+  runner.run(mode, editor.state.doc.toString(), stdin.value)
 }
 
 clear.onclick = reset

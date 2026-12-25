@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 
 const read = (file: string) => readFileSync(file, 'utf8')
 const stdio = 'include "stdio.sbpl"\n'
+const duration = /^\d+\.\d+ (ms|s)$/
 
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', error => { throw error })
@@ -82,7 +83,7 @@ test('default, shortcuts, examples, isolated input and local assets', async ({ p
   await expect(page.locator('header a')).toHaveAttribute('href', 'https://github.com/omyyys/sbplsbpl')
   await page.click('#run')
   expect(await result(page)).toEqual({ stdout: '25\n', stderr: '' })
-  await expect(page.getByRole('timer')).toHaveText(/^\d+\.\d+ (ms|s)$/)
+  await expect(page.getByRole('timer')).toHaveText(duration)
   for (const shortcut of ['Control+Enter', 'Meta+Enter']) {
     await page.keyboard.press(shortcut)
     expect((await result(page)).stdout).toBe('25\n')
@@ -142,9 +143,75 @@ STDOUT buffer count sys_write drop`
       .sort().map(name => baseURL + 'std/' + name))
 })
 
-for (const group of ['shared', 'errors/lexer', 'errors/parser', 'errors/typecheck', 'errors/runtime']) {
-  test('pinned fixtures — ' + group, async ({ page }) => {
+test('compiler runs Wasm with separate timings and switches back to the interpreter', async ({ page, baseURL }) => {
+  const compiler = page.getByRole('button', { name: 'Compiler' })
+  const interpreter = page.getByRole('button', { name: 'Interpreter' })
+  const compilation = page.getByRole('timer', { name: 'Compilation time' })
+  const execution = page.getByRole('timer', { name: 'Execution time' })
+  const modules: string[] = []
+  page.context().on('request', req => {
+    if (req.url().endsWith('.wasm')) modules.push(req.url())
+  })
+  await expect(interpreter).toHaveAttribute('aria-pressed', 'true')
+  await compiler.click()
+  await expect(compiler).toHaveAttribute('aria-pressed', 'true')
+  await expect(compilation).toHaveText('—')
+  await page.keyboard.press('Control+Enter')
+  expect(await result(page)).toEqual({ stdout: '25\n', stderr: '' })
+  await expect(compilation).toHaveText(duration)
+  await expect(execution).toHaveText(duration)
+
+  // This loop exceeds the interpreter's 10 million step budget.
+  expect((await execute(page, '0 while dup 3000000 < do 1 + end print')).stdout).toBe('3000000\n')
+  await page.selectOption('#examples', { label: 'Linear algebra' })
+  await page.click('#run')
+  expect((await result(page)).stdout).toContain('det(A) = 165.0000000000')
+  expect(modules).toEqual([baseURL + 'compiler.wasm'])
+
+  await interpreter.click()
+  await expect(compilation).toBeHidden()
+  await expect(execution).toHaveText('—')
+  await page.selectOption('#examples', { label: 'Square' })
+  await page.click('#run')
+  expect((await result(page)).stdout).toBe('25\n')
+  expect(modules).toEqual([baseURL + 'compiler.wasm', baseURL + 'sbpl.wasm'])
+})
+
+test('compiler diagnostics, Wasm traps and isolated program streams', async ({ page }) => {
+  await page.click('#compiler')
+  const compilation = page.getByRole('timer', { name: 'Compilation time' })
+  const execution = page.getByRole('timer', { name: 'Execution time' })
+  const invalid = await execute(page, '42 print 3 +', 1)
+  expect(invalid.stdout).toBe('')
+  expect(invalid.stderr).toContain('main.sbpl:1:12: type error:')
+  await expect(compilation).toHaveText(duration)
+  await expect(execution).toHaveText('—')
+
+  await edit(page, '42 print 1 0 / print')
+  await page.click('#run')
+  await expect(page.locator('#detail')).toContainText('WebAssembly trap')
+  await expect(page.locator('#stdout')).toHaveText('42')
+  await expect(compilation).toHaveText(duration)
+  await expect(execution).toHaveText(duration)
+
+  const program = stdio + 'argc print argv ?? puts "main.sbpl" fopenr print getchar putchar "err" eprints 7 exit'
+  await page.fill('#stdin', 'Z')
+  expect(await execute(page, program, 7)).toEqual({ stdout: '1\nmain.sbpl\n-9\nZ', stderr: 'err' })
+  await page.fill('#stdin', 'Q')
+  expect((await execute(page, stdio + 'getchar putchar')).stdout).toBe('Q')
+})
+
+for (const [mode, group] of [
+  ['compiler', 'shared'],
+  ['interpreter', 'shared'],
+  ['interpreter', 'errors/lexer'],
+  ['interpreter', 'errors/parser'],
+  ['interpreter', 'errors/typecheck'],
+  ['interpreter', 'errors/runtime'],
+]) {
+  test(mode + ' pinned fixtures — ' + group, async ({ page }) => {
     test.setTimeout(90000)
+    await page.click('#' + mode)
     const dir = 'sbplsbpl/tests/' + group
     const errors = group.startsWith('errors/')
     const fixtures = readdirSync(dir).filter(file => file.endsWith('.sbpl'))
@@ -179,12 +246,42 @@ test('diagnostics, partial writes, UTF-8, inert markup and exit status', async (
     .toBe('1\n-38\n-38\n-38\n')
 })
 
-test('Stop terminates a running worker and allows a fresh run', async ({ page }) => {
+test('Stop during compilation leaves execution time empty and allows a fresh run', async ({ page }) => {
+  await page.click('#compiler')
+  // Stop at the phase transition even when compilation takes less than a frame.
+  await page.locator('#status').evaluate(status => {
+    const observer = new MutationObserver(() => {
+      if (status.textContent === 'Compiling') {
+        observer.disconnect()
+        document.querySelector<HTMLButtonElement>('#stop')!.click()
+      }
+    })
+    observer.observe(status, { childList: true })
+  })
+  await page.click('#run')
+  await expect(page.locator('#status')).toHaveText('Stopped')
+  await expect(page.locator('#compiled')).toHaveText(duration)
+  await expect(page.locator('#elapsed')).toHaveText('—')
+  await expect(page.locator('#stdout')).toBeEmpty()
+  await page.click('#run')
+  expect((await result(page)).stdout).toBe('25\n')
+})
+
+test('Stop during Wasm execution preserves compilation time and allows a fresh run', async ({ page }) => {
+  await page.click('#compiler')
   await edit(page, '123 print while 1 do end')
   await page.click('#run')
   await expect(page.locator('#stdout')).toHaveText('123')
+  await expect(page.locator('#interpreter')).toBeDisabled()
+  await expect(page.locator('#compiler')).toBeDisabled()
+  const compiled = await page.locator('#compiled').innerText()
+  expect(compiled).toMatch(duration)
   await page.click('#stop')
   await expect(page.locator('#status')).toHaveText('Stopped')
+  await expect(page.locator('#compiled')).toHaveText(compiled)
+  await expect(page.locator('#elapsed')).toHaveText(duration)
+  await page.click('#clear')
+  await expect(page.getByRole('timer')).toHaveText(['—', '—'])
   expect((await execute(page, '9 print')).stdout).toBe('9\n')
 })
 
@@ -270,6 +367,7 @@ test('layout and draft restoration without execution', async ({ page }) => {
   expect(page.workers()).toHaveLength(0)
   const source = await bounds('.source')
   expect((await bounds('.output')).y).toBeGreaterThan(source.y + source.height)
+  await page.click('#compiler')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
   await page.click('#run')
   expect((await result(page)).stdout).toBe('1234\n')

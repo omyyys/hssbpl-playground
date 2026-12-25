@@ -11,12 +11,19 @@
 * { box-sizing: border-box }
 body { margin: 0; height: 100dvh; min-height: 440px; display: flex; flex-direction: column }
 header, .bar { display: flex; align-items: center; gap: 16px; padding: 0 16px; border-bottom: 1px solid var(--line) }
-header { min-height: 50px; gap: 12px }
+header { gap: 12px; padding-block: 7px; white-space: nowrap }
 h1 { margin: 0 14px 0 0; font-size: 15px; font-weight: 600 }
 button, select, a { cursor: pointer; color: inherit; font: inherit }
 button, select { background: #242424; border: 1px solid #494949; border-radius: 3px; padding: 0 12px; height: 30px }
 button:hover:enabled, select:hover:enabled { border-color: #aaa }
 button:disabled, select:disabled { opacity: .45; cursor: default }
+.modes { display: grid; grid-template-columns: 1fr 1fr }
+.modes button { height: auto; padding: 6px 12px; background: transparent; color: #ccc; text-align: left; font-size: 13px; font-weight: 600 }
+.modes small { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; color: var(--muted); text-wrap: balance }
+.modes button:first-child { border-radius: 3px 0 0 3px }
+.modes button:last-child { border-radius: 0 3px 3px 0; margin-left: -1px }
+.modes [aria-pressed=true] { position: relative; background: #333; border-color: #777; color: white }
+.modes [aria-pressed=true] small { color: #ccc }
 #run { background: #ddd; color: #181818; border-color: transparent }
 #run:enabled:hover { background: white }
 #info, .bar button { border: 0; padding: 0; background: none; color: #bbb }
@@ -58,6 +65,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere }
 pre:not(:empty) ~ #detail { margin-top: 12px }
 .timing {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
@@ -67,25 +75,48 @@ pre:not(:empty) ~ #detail { margin-top: 12px }
   font-size: 12px;
 }
 .timing svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round }
-#elapsed { min-width: 8ch; text-align: right; font-family: var(--mono); color: #ddd }
+.timing > span:not([hidden]) { display: flex; align-items: baseline; gap: 10px; white-space: nowrap }
+#compilation:not([hidden]) + span { margin-left: 14px }
+.timing [role=timer] { min-width: 8ch; text-align: right; font-family: var(--mono); color: #ddd }
 textarea { width: 100%; resize: none; border: none; background: transparent; color: inherit }
 :focus-visible, #editor .cm-focused { outline: 1px solid #aaa; outline-offset: -1px }
 dialog { background: var(--bg); border: 1px solid #666; max-width: min(430px, 92vw); padding: 20px; line-height: 1.55 }
 dialog::backdrop { background: #0009 }
 dialog h2 { font-weight: 600 }
 
-@media (max-width: 720px) {
-  body { height: auto }
-  header { display: grid; grid-template-columns: 1fr auto auto; padding: 8px 12px; font-size: 13px }
+@media (max-width: 1160px) {
+  header { gap: 8px; padding-inline: 12px; font-size: 13px }
   h1 { margin: 0; font-size: 14px }
-  #examples { min-width: 0 }
-  #info, a { grid-row: 1; margin: 0 }
-  #info { grid-column: 2; white-space: nowrap }
-  a { grid-column: 3; height: 32px; gap: 6px; padding: 0 8px }
+  #info { margin-right: 0 }
+  a { height: 32px; gap: 6px; padding: 0 8px }
+}
+@media (max-width: 1080px) {
+  header { display: grid; grid-template-columns: auto 1fr auto auto }
+  #examples { min-width: 0; justify-self: start }
+  .modes { grid-column: 1 / 3 }
+  #info, a { grid-row: 1 }
+  #info { grid-column: -3 }
+  a { grid-column: -2 }
+}
+@media (max-width: 760px) {
+  header { grid-template-columns: 1fr auto auto }
+  #examples { justify-self: stretch }
+  .modes { grid-column: 1 / -1; grid-row: 2 }
+  .modes button { white-space: normal; padding-inline: 9px }
+}
+@media (max-width: 460px) {
+  .modes small { max-width: 19ch }
+}
+@media (max-width: 360px) {
+  header, h1 { font-size: 12px }
+  a { padding-inline: 5px }
+}
+@media (max-width: 720px) {
+  body { min-height: 720px }
   .bar { padding: 0 12px; gap: 10px; font-size: 12px }
   .timing { padding-inline: 12px }
   #position { display: none }
-  main { grid-template-columns: 1fr; grid-template-rows: max(260px, 44dvh) max(160px, 28dvh) max(125px, calc(28dvh - 87px)) }
+  main { grid-template-columns: 1fr; grid-template-rows: 3fr 2fr minmax(125px, 1fr) }
   .source { grid-row: auto }
   #editor .cm-editor, textarea, pre { font-size: 14px }
   #editor .cm-lineNumbers .cm-gutterElement { padding: 0 5px 0 10px }

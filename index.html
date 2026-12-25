@@ -11,6 +11,16 @@
   <header>
     <h1>SBPL playground</h1>
     <select id="examples" aria-label="Examples"><option value="" disabled hidden>Custom</option></select>
+    <div class="modes" role="group" aria-label="Execution mode">
+      <button id="compiler" aria-pressed="false" aria-label="Compiler" aria-describedby="compiler-help">
+        Compiler
+        <small id="compiler-help">Compile SBPL source to WASM</small>
+      </button>
+      <button id="interpreter" aria-pressed="true" aria-label="Interpreter" aria-describedby="interpreter-help">
+        Interpreter
+        <small id="interpreter-help">Run through the SBPL interpreter</small>
+      </button>
+    </div>
     <button id="run" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl+Enter or Cmd+Enter">Run</button>
     <button id="stop" disabled>Stop</button>
     <button id="info">Runtime limits</button>
@@ -44,8 +54,8 @@
           <circle cx="12" cy="14" r="8"/>
           <path d="M10 2h4m-2 0v4m6 2 2-2m-8 8 3-3"/>
         </svg>
-        Execution time
-        <span id="elapsed" role="timer" aria-label="Execution time">—</span>
+        <span id="compilation" hidden>Compilation time <span id="compiled" role="timer" aria-label="Compilation time">—</span></span>
+        <span>Execution time <span id="elapsed" role="timer" aria-label="Execution time">—</span></span>
       </div>
     </section>
     <section class="input">
@@ -57,8 +67,9 @@
     <h2>Runtime limits</h2>
     <p>Each run starts fresh with your code, stdin and the sbplsbpl standard library. Only the source draft is saved locally.</p>
     <p>Source and stdin can each use 256 KiB. Output is limited to 1 MiB across stdout and stderr.</p>
-    <p>Startup allows 30 seconds. Execution allows 5 seconds, 10 million steps and 1,024 nested calls.</p>
-    <p>WebAssembly supports stdin, stdout, stderr, heap allocation, time and exit. File opening, sleep and process syscalls return <code>-ENOSYS</code> (−38).</p>
+    <p>Startup allows 30 seconds. Compilation and execution each allow 5 seconds. The interpreter also limits execution to 10 million steps and 1,024 nested calls.</p>
+    <p>Compiler mode builds and runs WebAssembly in your browser. Compilation time includes assembly and module setup. Execution time starts when the program runs.</p>
+    <p>Both modes support stdin, stdout, stderr, heap allocation, time and exit. Sleep and process syscalls return −38. Opening a file returns −38 in the interpreter and −9 in compiled programs.</p>
     <form method="dialog"><button>Close</button></form>
   </dialog>
   <script type="module" src="/src/main.ts"></script>

@@ -15,7 +15,8 @@
     "@codemirror/commands": "^6",
     "@codemirror/language": "^6",
     "@codemirror/view": "^6",
-    "@lezer/highlight": "^1"
+    "@lezer/highlight": "^1",
+    "wabt": "^1.0.39"
   },
   "devDependencies": {
     "@playwright/test": "^1.56",
