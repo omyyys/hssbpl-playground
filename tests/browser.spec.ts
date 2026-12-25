@@ -143,6 +143,19 @@ STDOUT buffer count sys_write drop`
       .sort().map(name => baseURL + 'std/' + name))
 })
 
+test('Map and filter runs in both modes', async ({ page }) => {
+  await page.selectOption('#examples', { label: 'Map and filter' })
+  const stdout = `numbers: [ 1 2 3 4 5 ]
+squares: [ 1 4 9 16 25 ]
+even squares: [ 4 16 ]
+`
+  for (const mode of ['interpreter', 'compiler']) {
+    await page.click('#' + mode)
+    await page.click('#run')
+    expect(await result(page)).toEqual({ stdout, stderr: '' })
+  }
+})
+
 test('compiler runs Wasm with separate timings and switches back to the interpreter', async ({ page, baseURL }) => {
   const compiler = page.getByRole('button', { name: 'Compiler' })
   const interpreter = page.getByRole('button', { name: 'Interpreter' })

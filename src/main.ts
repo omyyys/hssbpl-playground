@@ -5,6 +5,7 @@ import recursion from './examples/recursion.sbpl?raw'
 import loops from './examples/loops.sbpl?raw'
 import structs from './examples/structs.sbpl?raw'
 import heap from './examples/heap.sbpl?raw'
+import mapFilter from './examples/map_filter.sbpl?raw'
 import linalg from './examples/linalg.sbpl?raw'
 
 const square = `include "stdio.sbpl"
@@ -21,6 +22,7 @@ const examples = {
   Loops: loops,
   Structs: structs,
   'Heap memory': heap,
+  'Map and filter': mapFilter,
   'Linear algebra': linalg,
 }
 
