@@ -4,22 +4,22 @@ include "extras/linalg.sbpl"
 [ 5.0 3.0 2.0 1.0
   3.0 5.0 1.0 2.0
   2.0 1.0 5.0 3.0
-  1.0 2.0 3.0 5.0 ] 4 4 mat let A
+  1.0 2.0 3.0 5.0 ] 4 4 Matrix.from_array let A
 
-[ 21.0 24.0 31.0 34.0 ] 4 1 mat let b
+[ 21.0 24.0 31.0 34.0 ] 4 1 Matrix.from_array let b
 
-"det(A) = " prints A matdet putf64
+"det(A) = " prints A Matrix.det putf64
 
 "\nA * A =" puts
-A A matmul_new putmat
+A A Matrix.mul_new Matrix.put
 
 "\nInverse of A =" puts
-A matinv_new putmat
+A Matrix.inverse_new Matrix.put
 
 "\nSolution of A * x = b:" puts
-A b matsolve_new putmat
+A b Matrix.solve_new Matrix.put
 
 "\nEigenvalues of A:" puts
-A mateig_new let values vectors
+A Matrix.eig_new let values vectors
 
-values putmat
+values Matrix.put

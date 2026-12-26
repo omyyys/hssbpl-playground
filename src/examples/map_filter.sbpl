@@ -7,10 +7,10 @@ func even? int64 : bool in 2 % 0 = end
 func map@A@B ptr@Mapper@A@B ptr@Array@A ptr@Array@B : in
     let f src dest
     src ptr@any dest ptr@any != assert
-    dest arrayclear
+    dest Array.clear
     0 let i
-    while i src arraylen < do
-        dest src i array& ?? f () arraypush
+    while i src Array.len < do
+        dest src i Array.& ?? f () Array.push
         i 1 + let i
     end
 end
@@ -18,11 +18,11 @@ end
 func filter@T ptr@Predicate@T ptr@Array@T ptr@Array@T : in
     let f src dest
     src dest != assert
-    dest arrayclear
+    dest Array.clear
     0 let i
-    while i src arraylen < do
-        src i array& ?? let x
-        if x f () then dest x arraypush end
+    while i src Array.len < do
+        src i Array.& ?? let x
+        if x f () then dest x Array.push end
         i 1 + let i
     end
 end
@@ -31,8 +31,8 @@ func print_ints ptr@Array@int64 : in
     let xs
     "[ " prints
     0 let i
-    while i xs arraylen < do
-        xs i array& ?? printi64 " " prints
+    while i xs Array.len < do
+        xs i Array.& ?? printi64 " " prints
         i 1 + let i
     end
     "]" puts
@@ -42,7 +42,7 @@ var xs Array@int64
 var squares Array@int64
 var evens Array@int64
 
-xs [ 1 2 3 4 5 ] arrayappend
+xs [ 1 2 3 4 5 ] Array.append
 
 ; The type arguments are inferred from the stack
 Mapper.square xs squares map
@@ -52,4 +52,4 @@ Predicate.even? squares evens filter
 "squares: " prints squares print_ints
 "even squares: " prints evens print_ints
 
-xs arrayfree squares arrayfree evens arrayfree
+xs Array.free squares Array.free evens Array.free
